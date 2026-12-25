@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Deckhand Lite</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d0e11;color:#eee;font-family:system-ui,sans-serif;padding:12px;max-width:900px;margin:auto}
+h1{font-size:1.1rem;margin:4px 0 10px}
+.decks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:620px){.decks{grid-template-columns:1fr}}
+.deck{background:#171a20;border-radius:12px;padding:12px;border-top:4px solid var(--c)}
+.deck h2{margin:0 0 6px;font-size:1rem;color:var(--c)}
+.title{font-size:.9rem;min-height:1.3em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-bottom:6px}
+.time{font-variant-numeric:tabular-nums;font-size:1.4rem;margin:4px 0}
+button,label.btn{background:#2a2f39;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:.95rem;cursor:pointer;display:inline-block}
+button.on{background:var(--c);color:#000}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
+.sl{display:grid;grid-template-columns:62px 1fr 56px;gap:6px;align-items:center;font-size:.8rem;margin:4px 0}
+input[type=range]{width:100%}
+.mix{background:#171a20;border-radius:12px;padding:12px;margin-top:10px}
+.mix .sl{grid-template-columns:70px 1fr}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<h1>Deckhand Lite</h1>
+<div class="decks" id="decks"></div>
+<div class="mix">
+  <div class="sl"><span>A &lt;&gt; B</span><input type="range" id="xf" min="0" max="1" step="0.01" value="0.5"></div>
+  <div class="sl"><span>Master</span><input type="range" id="mv" min="0" max="1" step="0.01" value="0.9"></div>
+</div>
+<p style="font-size:.8rem;color:#999">Pick a song from your device on each deck. Songs play straight from the file, so nothing heavy is loaded into memory.</p>
+<script>
+const AC=window.AudioContext||window.webkitAudioContext;
+const ctx=new AC();
+const master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination);
+const mm=(s)=>{s=Math.max(0,s||0);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')};
+const decks={};
+function make(id,color){
+  const el=document.createElement('div');el.className='deck';el.style.setProperty('--c',color);
+  el.innerHTML=`<h2>Deck ${id}</h2><div class="title">No song loaded</div><div class="time">0:00 / 0:00</div>
+  <input type="range" class="seek" min="0" max="1" step="0.1" value="0">
+  <div class="row"><label class="btn">Load song<input type="file" accept="audio/*"></label>
+  <button class="play">Play</button><button class="cue">Cue</button><button class="tap">Tap BPM</button><button class="sync">Sync</button></div>
+  <div class="sl"><span>Volume</span><input type="range" class="vol" min="0" max="1" step="0.01" value="0.9"><span></span></div>
+  <div class="sl"><span>Tempo</span><input type="range" class="tempo" min="-0.5" max="0.5" step="0.005" value="0"><span class="tr">0%</span></div>
+  <div class="sl"><span>Bass</span><input type="range" class="lo" min="-24" max="12" step="1" value="0"><span></span></div>
+  <div class="sl"><span>Mid</span><input type="range" class="mi" min="-24" max="12" step="1" value="0"><span></span></div>
+  <div class="sl"><span>Treble</span><input type="range" class="hi" min="-24" max="12" step="1" value="0"><span class="bpm"></span></div>`;
+  document.getElementById('decks').append(el);
+  const $=s=>el.querySelector(s);
+  const a=new Audio();a.preload='auto';a.crossOrigin='anonymous';
+  const src=ctx.createMediaElementSource(a);
+  const lo=ctx.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=200;
+  const mi=ctx.createBiquadFilter();mi.type='peaking';mi.frequency.value=1000;mi.Q.value=.7;
+  const hi=ctx.createBiquadFilter();hi.type='highshelf';hi.frequency.value=3500;
+  const vol=ctx.createGain(),xg=ctx.createGain();
+  src.connect(lo);lo.connect(mi);mi.connect(hi);hi.connect(vol);vol.connect(xg);xg.connect(master);
+  const d={id,a,xg,vol,bpm:0,cue:0,taps:[],url:null,el};
+  decks[id]=d;
+  const draw=()=>{$('.time').textContent=mm(a.currentTime)+' / '+mm(a.duration);if(!seeking)$('.seek').value=a.duration?a.currentTime/a.duration*a.duration:0;};
+  let seeking=false;
+  a.addEventListener('timeupdate',draw);
+  a.addEventListener('loadedmetadata',()=>{$('.seek').max=a.duration;draw();});
+  a.addEventListener('ended',()=>{$('.play').textContent='Play';$('.play').classList.remove('on');});
+  $('.seek').addEventListener('input',e=>{seeking=true;a.currentTime=+e.target.value;});
+  $('.seek').addEventListener('change',()=>{seeking=false;});
+  $('input[type=file]').addEventListener('change',e=>{
+    const f=e.target.files[0];if(!f)return;
+    a.pause();if(d.url)URL.revokeObjectURL(d.url);
+    d.url=URL.createObjectURL(f);a.src=d.url;a.load();
+    $('.title').textContent=f.name.replace(/\.[^.]+$/,'');
+    $('.play').textContent='Play';$('.play').classList.remove('on');d.cue=0;d.bpm=0;$('.bpm').textContent='';
+    e.target.value='';
+  });
+  $('.play').onclick=()=>{
+    if(ctx.state!=='running')ctx.resume();
+    if(!a.src)return;
+    if(a.paused){a.play();$('.play').textContent='Pause';$('.play').classList.add('on');}
+    else{a.pause();$('.play').textContent='Play';$('.play').classList.remove('on');}
+  };
+  $('.cue').onclick=()=>{ if(a.paused){d.cue=a.currentTime;}else{a.currentTime=d.cue;} };
+  $('.vol').oninput=e=>vol.gain.value=+e.target.value;
+  const setRate=r=>{a.playbackRate=r;$('.tempo').value=r-1;$('.tr').textContent=((r-1)*100>=0?'+':'')+((r-1)*100).toFixed(1)+'%';};
+  $('.tempo').oninput=e=>setRate(1+ +e.target.value);
+  $('.lo').oninput=e=>lo.gain.value=+e.target.value;
+  $('.mi').oninput=e=>mi.gain.value=+e.target.value;
+  $('.hi').oninput=e=>hi.gain.value=+e.target.value;
+  $('.tap').onclick=()=>{
+    const n=performance.now();
+    if(d.taps.length&&n-d.taps[d.taps.length-1]>2000)d.taps=[];
+    d.taps.push(n);if(d.taps.length>8)d.taps.shift();
+    if(d.taps.length>=2){const g=(d.taps[d.taps.length-1]-d.taps[0])/(d.taps.length-1);d.bpm=60000/g;$('.bpm').textContent=d.bpm.toFixed(0)+' BPM';}
+  };
+  $('.sync').onclick=()=>{
+    const o=decks[id==='A'?'B':'A'];
+    if(!d.bpm||!o||!o.bpm){alert('Tap the BPM on both decks first (tap along with the beat).');return;}
+    setRate(Math.min(1.5,Math.max(.5,(o.bpm*o.a.playbackRate)/d.bpm)));
+  };
+}
+make('A','#3be0d0');make('B','#ff4f8b');
+function xfade(){const v=+document.getElementById('xf').value;
+  decks.A.xg.gain.value=Math.cos(v*Math.PI/2);decks.B.xg.gain.value=Math.cos((1-v)*Math.PI/2);}
+document.getElementById('xf').oninput=xfade;xfade();
+document.getElementById('mv').oninput=e=>master.gain.value=+e.target.value;
+document.addEventListener('pointerdown',()=>{if(ctx.state!=='running')ctx.resume();},{passive:true});
+</script>
+</body>
+</html>
+
