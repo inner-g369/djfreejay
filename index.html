@@ -1,112 +1,290 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Deckhand Lite</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perfect Pitcher</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#0d0e11;color:#eee;font-family:system-ui,sans-serif;padding:12px;max-width:900px;margin:auto}
-h1{font-size:1.1rem;margin:4px 0 10px}
-.decks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media(max-width:620px){.decks{grid-template-columns:1fr}}
-.deck{background:#171a20;border-radius:12px;padding:12px;border-top:4px solid var(--c)}
-.deck h2{margin:0 0 6px;font-size:1rem;color:var(--c)}
-.title{font-size:.9rem;min-height:1.3em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-bottom:6px}
-.time{font-variant-numeric:tabular-nums;font-size:1.4rem;margin:4px 0}
-button,label.btn{background:#2a2f39;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:.95rem;cursor:pointer;display:inline-block}
-button.on{background:var(--c);color:#000}
-.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}
-.sl{display:grid;grid-template-columns:62px 1fr 56px;gap:6px;align-items:center;font-size:.8rem;margin:4px 0}
-input[type=range]{width:100%}
-.mix{background:#171a20;border-radius:12px;padding:12px;margin-top:10px}
-.mix .sl{grid-template-columns:70px 1fr}
-input[type=file]{display:none}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,sans-serif;background:#14111c;color:#f4f1fa;padding:12px}
+main{max-width:560px;margin:auto;display:grid;gap:10px}
+h1{font-size:22px}h1 span{color:#ffc857}
+.card{background:#211c2e;border-radius:14px;padding:12px;display:grid;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1;min-width:120px}
+button,select,.file{font:inherit;color:inherit;background:#352d49;border:0;border-radius:10px;padding:10px;cursor:pointer}
+button.on{background:#ffc857;color:#14111c;font-weight:700}
+label{font-size:14px;color:#bdb5d1;display:grid;gap:4px}
+input[type=range]{width:100%;accent-color:#ffc857}
+audio{width:100%;height:40px}
+#note{font-size:58px;font-weight:800;text-align:center;line-height:1.1}
+#meter{position:relative;height:18px;border-radius:9px;background:linear-gradient(90deg,#e5637a,#e5a85f 30%,#4fd18b 42% 58%,#e5a85f 70%,#e5637a)}
+#needle{position:absolute;left:50%;top:-5px;width:5px;height:28px;margin-left:-2px;border-radius:3px;background:#fff;transition:left .1s}
+canvas{width:100%;height:80px;background:#181422;border-radius:10px}
+.file input{width:100%;min-width:0;font-size:12px}.file{min-width:0}[data-tab][hidden]{display:none}
+.center{text-align:center}small{color:#bdb5d1}
+a{color:#ffc857}
 </style>
 </head>
 <body>
-<h1>Deckhand Lite</h1>
-<div class="decks" id="decks"></div>
-<div class="mix">
-  <div class="sl"><span>A &lt;&gt; B</span><input type="range" id="xf" min="0" max="1" step="0.01" value="0.5"></div>
-  <div class="sl"><span>Master</span><input type="range" id="mv" min="0" max="1" step="0.01" value="0.9"></div>
-</div>
-<p style="font-size:.8rem;color:#999">Pick a song from your device on each deck. Songs play straight from the file, so nothing heavy is loaded into memory.</p>
+<main>
+<div class="row"><h1>Perfect <span>Pitcher</span></h1><button id="mic">Start microphone</button></div>
+
+<div class="row"><button id="tabCoach" class="on">Voice coach</button><button id="tabSong">Sing along</button></div>
+
+<section class="card" data-tab="coach">
+  <div class="row">
+    <label>Lesson<select id="lesson">
+      <option value="free">Free singing</option>
+      <option value="hold">Hold one note</option>
+      <option value="scale">Major scale</option>
+      <option value="arp">Arpeggio</option>
+      <option value="breath">Breathing</option>
+    </select></label>
+    <label>Voice range<select id="range">
+      <option value="45">Low</option>
+      <option value="52">Medium low</option>
+      <option value="60" selected>Medium high</option>
+      <option value="67">High</option>
+    </select></label>
+  </div>
+  <div class="row"><b id="target" class="center">Sing any note</b><button id="ref">Play the note</button></div>
+  <div id="note">–</div>
+  <div id="meter"><div id="needle"></div></div>
+  <canvas id="graph" width="520" height="80"></canvas>
+  <div class="row center"><span>Pitch: <b id="acc">–</b></span><span>Steadiness: <b id="steady">–</b></span><span>Notes hit: <b id="hits">0</b></span></div>
+  <div id="tip" class="center" aria-live="polite">Press Start microphone, then sing.</div>
+</section>
+
+<section class="card" data-tab="song" hidden>
+  <div class="row">
+    <button id="hear">Hear myself: OFF</button>
+    <button id="tune">Pitch correction: OFF</button>
+  </div>
+  <div class="row">
+    <label>My voice volume<input id="vol" type="range" min="0" max="2" step="0.05" value="1"></label>
+    <label>Correction strength<input id="strength" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+  </div>
+  <small>Use wired headphones. Speakers can squeal, and Bluetooth adds a delay.</small>
+</section>
+
+<section class="card" data-tab="song" hidden>
+  <div class="row">
+    <label class="file">Choose a song from your device<input id="file" type="file" accept="audio/*"></label>
+    <button id="rec">Record my take</button>
+  </div>
+  <audio id="song" controls></audio>
+  <audio id="take" controls hidden></audio>
+  <a id="save" hidden>Save my recording</a>
+</section>
+</main>
+
 <script>
-const AC=window.AudioContext||window.webkitAudioContext;
-const ctx=new AC();
-const master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination);
-const mm=(s)=>{s=Math.max(0,s||0);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')};
-const decks={};
-function make(id,color){
-  const el=document.createElement('div');el.className='deck';el.style.setProperty('--c',color);
-  el.innerHTML=`<h2>Deck ${id}</h2><div class="title">No song loaded</div><div class="time">0:00 / 0:00</div>
-  <input type="range" class="seek" min="0" max="1" step="0.1" value="0">
-  <div class="row"><label class="btn">Load song<input type="file" accept="audio/*"></label>
-  <button class="play">Play</button><button class="cue">Cue</button><button class="tap">Tap BPM</button><button class="sync">Sync</button></div>
-  <div class="sl"><span>Volume</span><input type="range" class="vol" min="0" max="1" step="0.01" value="0.9"><span></span></div>
-  <div class="sl"><span>Tempo</span><input type="range" class="tempo" min="-0.5" max="0.5" step="0.005" value="0"><span class="tr">0%</span></div>
-  <div class="sl"><span>Bass</span><input type="range" class="lo" min="-24" max="12" step="1" value="0"><span></span></div>
-  <div class="sl"><span>Mid</span><input type="range" class="mi" min="-24" max="12" step="1" value="0"><span></span></div>
-  <div class="sl"><span>Treble</span><input type="range" class="hi" min="-24" max="12" step="1" value="0"><span class="bpm"></span></div>`;
-  document.getElementById('decks').append(el);
-  const $=s=>el.querySelector(s);
-  const a=new Audio();a.preload='auto';a.crossOrigin='anonymous';
-  const src=ctx.createMediaElementSource(a);
-  const lo=ctx.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=200;
-  const mi=ctx.createBiquadFilter();mi.type='peaking';mi.frequency.value=1000;mi.Q.value=.7;
-  const hi=ctx.createBiquadFilter();hi.type='highshelf';hi.frequency.value=3500;
-  const vol=ctx.createGain(),xg=ctx.createGain();
-  src.connect(lo);lo.connect(mi);mi.connect(hi);hi.connect(vol);vol.connect(xg);xg.connect(master);
-  const d={id,a,xg,vol,bpm:0,cue:0,taps:[],url:null,el};
-  decks[id]=d;
-  const draw=()=>{$('.time').textContent=mm(a.currentTime)+' / '+mm(a.duration);if(!seeking)$('.seek').value=a.duration?a.currentTime/a.duration*a.duration:0;};
-  let seeking=false;
-  a.addEventListener('timeupdate',draw);
-  a.addEventListener('loadedmetadata',()=>{$('.seek').max=a.duration;draw();});
-  a.addEventListener('ended',()=>{$('.play').textContent='Play';$('.play').classList.remove('on');});
-  $('.seek').addEventListener('input',e=>{seeking=true;a.currentTime=+e.target.value;});
-  $('.seek').addEventListener('change',()=>{seeking=false;});
-  $('input[type=file]').addEventListener('change',e=>{
-    const f=e.target.files[0];if(!f)return;
-    a.pause();if(d.url)URL.revokeObjectURL(d.url);
-    d.url=URL.createObjectURL(f);a.src=d.url;a.load();
-    $('.title').textContent=f.name.replace(/\.[^.]+$/,'');
-    $('.play').textContent='Play';$('.play').classList.remove('on');d.cue=0;d.bpm=0;$('.bpm').textContent='';
-    e.target.value='';
-  });
-  $('.play').onclick=()=>{
-    if(ctx.state!=='running')ctx.resume();
-    if(!a.src)return;
-    if(a.paused){a.play();$('.play').textContent='Pause';$('.play').classList.add('on');}
-    else{a.pause();$('.play').textContent='Play';$('.play').classList.remove('on');}
-  };
-  $('.cue').onclick=()=>{ if(a.paused){d.cue=a.currentTime;}else{a.currentTime=d.cue;} };
-  $('.vol').oninput=e=>vol.gain.value=+e.target.value;
-  const setRate=r=>{a.playbackRate=r;$('.tempo').value=r-1;$('.tr').textContent=((r-1)*100>=0?'+':'')+((r-1)*100).toFixed(1)+'%';};
-  $('.tempo').oninput=e=>setRate(1+ +e.target.value);
-  $('.lo').oninput=e=>lo.gain.value=+e.target.value;
-  $('.mi').oninput=e=>mi.gain.value=+e.target.value;
-  $('.hi').oninput=e=>hi.gain.value=+e.target.value;
-  $('.tap').onclick=()=>{
-    const n=performance.now();
-    if(d.taps.length&&n-d.taps[d.taps.length-1]>2000)d.taps=[];
-    d.taps.push(n);if(d.taps.length>8)d.taps.shift();
-    if(d.taps.length>=2){const g=(d.taps[d.taps.length-1]-d.taps[0])/(d.taps.length-1);d.bpm=60000/g;$('.bpm').textContent=d.bpm.toFixed(0)+' BPM';}
-  };
-  $('.sync').onclick=()=>{
-    const o=decks[id==='A'?'B':'A'];
-    if(!d.bpm||!o||!o.bpm){alert('Tap the BPM on both decks first (tap along with the beat).');return;}
-    setRate(Math.min(1.5,Math.max(.5,(o.bpm*o.a.playbackRate)/d.bpm)));
-  };
+const $=id=>document.getElementById(id);
+const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const freq=m=>440*2**((m-69)/12);
+const nameOf=m=>NAMES[m%12]+(Math.floor(m/12)-1);
+
+// Live pitch shifter that runs on the audio thread
+const SHIFTER=`
+class Shifter extends AudioWorkletProcessor{
+  constructor(){super();this.buf=new Float32Array(16384);this.w=0;this.p=.5;this.ratio=1;this.cur=1;
+    this.port.onmessage=e=>this.ratio=e.data}
+  read(delay){const x=(this.w-delay+16384)%16384,i=x|0,f=x-i;
+    return this.buf[i]*(1-f)+this.buf[(i+1)%16384]*f}
+  process(inputs,outputs){
+    const input=inputs[0][0],out=outputs[0][0];if(!input)return true;
+    const size=sampleRate*.04;
+    for(let n=0;n<out.length;n++){
+      this.buf[this.w]=input[n];
+      this.cur+=(this.ratio-this.cur)*.002;
+      if(Math.abs(this.cur-1)<.003)this.p+=(.5-this.p)*.0005;
+      else this.p=(this.p+(1-this.cur)/size+1)%1;
+      const q=(this.p+.5)%1;
+      out[n]=this.read(this.p*size+2)*Math.sin(Math.PI*this.p)**2
+            +this.read(q*size+2)*Math.sin(Math.PI*q)**2;
+      this.w=(this.w+1)%16384;
+    }
+    return true}
 }
-make('A','#3be0d0');make('B','#ff4f8b');
-function xfade(){const v=+document.getElementById('xf').value;
-  decks.A.xg.gain.value=Math.cos(v*Math.PI/2);decks.B.xg.gain.value=Math.cos((1-v)*Math.PI/2);}
-document.getElementById('xf').oninput=xfade;xfade();
-document.getElementById('mv').oninput=e=>master.gain.value=+e.target.value;
-document.addEventListener('pointerdown',()=>{if(ctx.state!=='running')ctx.resume();},{passive:true});
+registerProcessor('shifter',Shifter);`;
+
+let ctx,analyser,shifter,monitor,voice,mix,songNode,recorder,data;
+let hearing=false,tuning=false,history=[],trail=[],step=0,held=0,hits=0,last=0,breathStart=0,lastVoiced=0;
+
+let starting;
+async function startMic(){
+  if(ctx){await ctx.resume();return true}
+  starting=starting||openMic().finally(()=>starting=null);
+  return starting;
+}
+async function openMic(){
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const c=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+    const url=URL.createObjectURL(new Blob([SHIFTER],{type:'text/javascript'}));
+    await c.audioWorklet.addModule(url);
+    ctx=c;
+    const src=ctx.createMediaStreamSource(stream);
+    analyser=ctx.createAnalyser();analyser.fftSize=2048;data=new Float32Array(2048);
+    shifter=new AudioWorkletNode(ctx,'shifter',{outputChannelCount:[1]});
+    voice=ctx.createGain();monitor=ctx.createGain();mix=ctx.createMediaStreamDestination();
+    monitor.gain.value=0;voice.gain.value=+$('vol').value;
+    src.connect(analyser);src.connect(shifter);shifter.connect(voice);
+    voice.connect(monitor);monitor.connect(ctx.destination);voice.connect(mix);
+    songNode=ctx.createMediaElementSource($('song'));
+    songNode.connect(ctx.destination);songNode.connect(mix);
+    await ctx.resume();
+    $('mic').textContent='Microphone on';$('mic').classList.add('on');
+    $('tip').textContent='Sing a comfortable "ahh".';
+    requestAnimationFrame(loop);
+    return true;
+  }catch(e){
+    $('tip').textContent='Microphone blocked. Allow it in your browser, and open the site over https.';
+    return false;
+  }
+}
+
+// Find the sung frequency (YIN method)
+function detect(buf,rate){
+  let power=0;for(const v of buf)power+=v*v;
+  if(Math.sqrt(power/buf.length)<.01)return 0;
+  const max=Math.min(Math.floor(rate/70),buf.length/2),min=Math.floor(rate/1100),d=new Float32Array(max+1);
+  let sum=0;d[0]=1;
+  for(let t=1;t<=max;t++){
+    let x=0;for(let i=0;i<1024;i++){const y=buf[i]-buf[i+t];x+=y*y}
+    sum+=x;d[t]=sum?x*t/sum:1;
+  }
+  for(let t=min;t<max;t++){
+    if(d[t]<.15){
+      while(t+1<max&&d[t+1]<d[t])t++;
+      const a=d[t-1],b=d[t],c=d[t+1],bend=a-2*b+c;
+      return rate/(t+(bend?(a-c)/(2*bend):0));
+    }
+  }
+  return 0;
+}
+
+function targets(){
+  const root=+$('range').value,l=$('lesson').value;
+  if(l==='hold')return [root,root+2,root+4,root+5,root+7];
+  if(l==='scale')return [0,2,4,5,7,9,11,12,11,9,7,5,4,2,0].map(n=>root+n);
+  if(l==='arp')return [0,4,7,12,7,4,0].map(n=>root+n);
+  return null;
+}
+function showTarget(){
+  const t=targets();
+  $('target').textContent=t?'Sing '+nameOf(t[step%t.length]):$('lesson').value==='breath'?'Follow the breathing':'Sing any note';
+  $('ref').disabled=!t;
+}
+
+function loop(now){
+  requestAnimationFrame(loop);
+  if(now-last<40)return;
+  const dt=Math.min(now-last,100);last=now;
+  if($('lesson').value==='breath'){
+    const s=((now-breathStart)/1000)%16;
+    $('note').textContent=s<4?Math.ceil(4-s):s<8?Math.ceil(8-s):Math.ceil(16-s);
+    $('tip').textContent=s<4?'Breathe in low, into your belly':s<8?'Hold gently':'Let it out slowly on "sss"';
+    shifter.port.postMessage(1);return;
+  }
+  analyser.getFloatTimeDomainData(data);
+  const f=detect(data,ctx.sampleRate);
+  if(!f){
+    shifter.port.postMessage(1);held=0;
+    if(now-lastVoiced>500){history=[];$('note').textContent='–';$('acc').textContent=$('steady').textContent='–';$('needle').style.left='50%'}
+    draw(null);return;
+  }
+  lastVoiced=now;
+  const midi=69+12*Math.log2(f/440),near=Math.round(midi);
+  const t=targets(),goal=t?t[step%t.length]:near;
+  const cents=(midi-goal)*100;
+  history.push(midi);if(history.length>20)history.shift();
+  const mean=history.reduce((a,b)=>a+b)/history.length;
+  const wobble=Math.sqrt(history.reduce((a,b)=>a+(b-mean)**2,0)/history.length)*100;
+  const steady=Math.max(0,Math.round(100-wobble*2));
+
+  // Correction pulls the voice toward the lesson note when close, otherwise the nearest note
+  const snap=Math.abs(midi-goal)<1.5?goal:near;
+  shifter.port.postMessage(tuning?2**((snap-midi)*+$('strength').value/12):1);
+
+  $('note').textContent=nameOf(near);
+  $('needle').style.left=50+Math.max(-50,Math.min(50,cents))+'%';
+  $('acc').textContent=Math.abs(cents)<=25?'In tune':Math.abs(cents)>=100?(cents<0?'Too low':'Too high'):Math.round(Math.abs(cents))+(cents<0?' flat':' sharp');
+  $('steady').textContent=steady+'%';
+  $('tip').textContent=cents<-25?'Go a little higher. Lift and support with your breath.':
+    cents>25?'Come down a little. Relax your jaw and throat.':
+    steady<70?'On the note. Now keep your air flowing evenly to stop the shake.':'Beautiful. Hold it there.';
+  if(t&&Math.abs(cents)<=25){
+    held+=dt;
+    if(held>1200){hits++;step++;held=0;history=[];$('hits').textContent=hits;showTarget()}
+  }else held=0;
+  draw(cents);
+}
+
+function draw(cents){
+  const c=$('graph').getContext('2d');
+  trail.push(cents);if(trail.length>130)trail.shift();
+  c.clearRect(0,0,520,80);
+  c.fillStyle='#4fd18b33';c.fillRect(0,30,520,20);
+  c.strokeStyle='#ffc857';c.lineWidth=3;c.beginPath();
+  let pen=false;
+  trail.forEach((v,i)=>{
+    if(v===null){pen=false;return}
+    const y=40-Math.max(-95,Math.min(95,v))*.4;
+    pen?c.lineTo(i*4,y):c.moveTo(i*4,y);pen=true;
+  });
+  c.stroke();
+}
+
+$('mic').onclick=startMic;
+function openTab(name){
+  document.querySelectorAll('[data-tab]').forEach(el=>el.hidden=el.dataset.tab!==name);
+  $('tabCoach').classList.toggle('on',name==='coach');
+  $('tabSong').classList.toggle('on',name==='song');
+}
+$('tabCoach').onclick=()=>openTab('coach');
+$('tabSong').onclick=()=>openTab('song');
+$('lesson').onchange=$('range').onchange=async()=>{step=0;held=0;history=[];breathStart=performance.now();showTarget();if($('lesson').value==='breath')await startMic()};
+$('ref').onclick=async()=>{
+  if(!await startMic())return;
+  const t=targets(),o=ctx.createOscillator(),g=ctx.createGain(),s=ctx.currentTime;
+  o.type='triangle';o.frequency.value=freq(t[step%t.length]);
+  g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.25,s+.05);g.gain.linearRampToValueAtTime(0,s+1.2);
+  o.connect(g);g.connect(ctx.destination);o.start();o.stop(s+1.2);
+};
+$('hear').onclick=async()=>{
+  if(!await startMic())return;
+  hearing=!hearing;monitor.gain.value=hearing?1:0;
+  $('hear').textContent='Hear myself: '+(hearing?'ON':'OFF');$('hear').classList.toggle('on',hearing);
+};
+$('tune').onclick=async()=>{
+  if(!await startMic())return;
+  tuning=!tuning;
+  $('tune').textContent='Pitch correction: '+(tuning?'ON':'OFF');$('tune').classList.toggle('on',tuning);
+};
+$('vol').oninput=()=>{if(voice)voice.gain.value=+$('vol').value};
+$('file').onchange=e=>{const f=e.target.files[0];if(f)$('song').src=URL.createObjectURL(f)};
+$('song').onplay=()=>{if(ctx)ctx.resume()};
+$('rec').onclick=async()=>{
+  if(recorder&&recorder.state==='recording'){recorder.stop();$('song').pause();return}
+  if(!await startMic())return;
+  const chunks=[];
+  recorder=new MediaRecorder(mix.stream);
+  recorder.ondataavailable=e=>chunks.push(e.data);
+  recorder.onstop=()=>{
+    const type=recorder.mimeType,url=URL.createObjectURL(new Blob(chunks,{type}));
+    $('take').src=url;$('take').hidden=false;
+    $('save').href=url;$('save').download='my-take.'+(type.includes('mp4')?'m4a':'webm');$('save').hidden=false;
+    $('rec').textContent='Record my take';$('rec').classList.remove('on');
+  };
+  recorder.start();
+  if($('song').src){$('song').currentTime=0;$('song').play()}
+  $('rec').textContent='Stop recording';$('rec').classList.add('on');
+};
+showTarget();
 </script>
 </body>
 </html>
+
 
